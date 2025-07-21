@@ -4,7 +4,7 @@ resource "aws_eks_node_group" "al2023" {
   node_role_arn   = aws_iam_role.node["NodeGroupRole"].arn
   subnet_ids      = local.subnet_ids
 
-  instance_types = [ "t3.medium" ]
+  instance_types = ["t3.medium"]
 
   scaling_config {
     desired_size = 1
@@ -13,7 +13,7 @@ resource "aws_eks_node_group" "al2023" {
   }
 
   taint {
-    key = "CriticalAddonsOnly"
+    key    = "CriticalAddonsOnly"
     effect = "NO_SCHEDULE"
   }
 
@@ -32,7 +32,7 @@ resource "aws_eks_node_group" "al2023" {
 }
 
 resource "aws_iam_role" "node" {
-  for_each = toset([ "NodeGroupRole", "KarpenterNodeRole" ])
+  for_each = toset(["NodeGroupRole", "KarpenterNodeRole"])
 
   name = "${each.key}-${aws_eks_cluster.this.name}"
 
@@ -49,45 +49,39 @@ resource "aws_iam_role" "node" {
 }
 
 resource "aws_iam_role_policy_attachment" "AmazonEKSWorkerNodePolicy" {
-  for_each = aws_iam_role.node
+  for_each   = aws_iam_role.node
   policy_arn = "arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy"
   role       = each.value.name
 }
 
 resource "aws_iam_role_policy_attachment" "AmazonEKS_CNI_Policy" {
-  for_each = aws_iam_role.node
+  for_each   = aws_iam_role.node
   policy_arn = "arn:aws:iam::aws:policy/AmazonEKS_CNI_Policy"
   role       = each.value.name
 }
 
 resource "aws_iam_role_policy_attachment" "AmazonEC2ContainerRegistryReadOnly" {
-  for_each = aws_iam_role.node
+  for_each   = aws_iam_role.node
   policy_arn = "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly"
   role       = each.value.name
 }
 
 resource "aws_iam_role_policy_attachment" "AmazonSSMManagedInstanceCore" {
-  for_each = aws_iam_role.node
+  for_each   = aws_iam_role.node
   policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
   role       = each.value.name
 }
 
 resource "aws_security_group" "node_sg" {
-  name        = "node-sg"
-  vpc_id      = aws_eks_cluster.this.vpc_config[0].vpc_id
+  count  = 2
+  name   = "node-sg-${count.index}"
+  vpc_id = local.vpc_id
 
   ingress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    self        = true
-  }
-
-  ingress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    security_groups = [aws_eks_cluster.this.vpc_config[0].cluster_security_group_id]
+    from_port = 0
+    to_port   = 0
+    protocol  = "-1"
+    self      = true
   }
 
   egress {
@@ -98,6 +92,6 @@ resource "aws_security_group" "node_sg" {
   }
 
   tags = {
-    "karpenter.sh/discovery" = aws_eks_cluster.this.name
+    "karpenter.sh/discovery" = local.cluster_name
   }
 }

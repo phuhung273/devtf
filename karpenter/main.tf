@@ -6,7 +6,7 @@ resource "aws_eks_cluster" "this" {
   name = "dev"
 
   access_config {
-    authentication_mode = "API"
+    authentication_mode                         = "API"
     bootstrap_cluster_creator_admin_permissions = true
   }
 
@@ -19,6 +19,9 @@ resource "aws_eks_cluster" "this" {
 
   vpc_config {
     subnet_ids = local.subnet_ids
+    security_group_ids = [
+      aws_security_group.cluster.id
+    ]
   }
 
   # Ensure that IAM Role permissions are created before and deleted
@@ -54,8 +57,44 @@ resource "aws_iam_role_policy_attachment" "cluster_AmazonEKSClusterPolicy" {
 }
 
 resource "aws_ec2_tag" "subnet" {
-  for_each = toset(local.subnet_ids)
+  for_each    = toset(local.subnet_ids)
   resource_id = each.key
   key         = "karpenter.sh/discovery"
   value       = aws_eks_cluster.this.name
+}
+
+
+
+resource "aws_security_group" "cluster" {
+  name   = "cluster-sg"
+  vpc_id = local.vpc_id
+
+  ingress {
+    from_port = 0
+    to_port   = 0
+    protocol  = "-1"
+    self      = true
+  }
+
+  dynamic "ingress" {
+    for_each = aws_security_group.node_sg[*].id
+    content {
+      description              = "Allow HTTPS from SG ${ingress.value}"
+      from_port                = 443
+      to_port                  = 443
+      protocol                 = "tcp"
+      security_groups          = [ingress.value]
+    }
+  }
+
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  tags = {
+    "karpenter.sh/discovery" = local.cluster_name
+  }
 }
