@@ -15,7 +15,7 @@ resource "aws_iam_role" "this" {
       Condition = {
         StringEquals = {
           "${replace(aws_eks_cluster.this.identity.0.oidc.0.issuer, "https://", "")}:aud" : "sts.amazonaws.com"
-          "${replace(aws_eks_cluster.this.identity.0.oidc.0.issuer, "https://", "")}:sub" : "system:serviceaccount:kube-system:*"
+          "${replace(aws_eks_cluster.this.identity.0.oidc.0.issuer, "https://", "")}:sub" : "system:serviceaccount:kube-system:s3-csi-driver-sa"
         }
       }
     }]
